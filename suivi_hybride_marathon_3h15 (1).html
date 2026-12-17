@@ -1,0 +1,2267 @@
+<!DOCTYPE html>
+<html lang="fr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HybridTrack — Marathon de Paris 3h15 & Force</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            900: '#064e3b',
+                        },
+                        accent: {
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom scrollbar for clean UI */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+        .tab-active {
+            background: rgba(16, 185, 129, 0.15);
+            color: #10b981;
+            border-color: rgba(16, 185, 129, 0.4);
+        }
+        html:not(.dark) .tab-active {
+            background: #ecfdf5;
+            color: #059669;
+            border-color: #6ee7b7;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+    <!-- Toast Notification Container (No alert() used) -->
+    <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Header -->
+    <header class="sticky top-0 z-30 border-b border-slate-200 dark:border-slate-800/80 bg-white/80 dark:bg-slate-950/80 backdrop-blur-md">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-blue-600 flex items-center justify-center text-white shadow-lg shadow-emerald-500/20">
+                    <i data-lucide="activity" class="w-5 h-5"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-lg leading-tight tracking-tight">HybridTrack</h1>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Paris 2027 • 3h15 & Force</p>
+                </div>
+            </div>
+
+            <!-- Desktop Navigation -->
+            <nav class="hidden md:flex items-center gap-1 bg-slate-100 dark:bg-slate-900 p-1 rounded-xl border border-slate-200 dark:border-slate-800">
+                <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium border border-transparent transition-all flex items-center gap-2">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Tableau de bord
+                </button>
+                <button onclick="switchTab('workouts')" data-tab="workouts" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium border border-transparent transition-all flex items-center gap-2">
+                    <i data-lucide="dumbbell" class="w-4 h-4"></i> Entraînements
+                </button>
+                <button onclick="switchTab('weight')" data-tab="weight" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium border border-transparent transition-all flex items-center gap-2">
+                    <i data-lucide="scale" class="w-4 h-4"></i> Poids
+                </button>
+                <button onclick="switchTab('nutrition')" data-tab="nutrition" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium border border-transparent transition-all flex items-center gap-2">
+                    <i data-lucide="utensils" class="w-4 h-4"></i> Nutrition
+                </button>
+                <button onclick="switchTab('sync')" data-tab="sync" class="nav-btn px-3 py-1.5 rounded-lg text-sm font-medium border border-transparent transition-all flex items-center gap-2">
+                    <i data-lucide="cloud" class="w-4 h-4"></i> Google Drive
+                </button>
+            </nav>
+
+            <div class="flex items-center gap-2">
+                <span id="sync-status-badge" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Sauvegardé
+                </span>
+                <button onclick="toggleTheme()" class="p-2 rounded-xl border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-900 transition-colors" title="Changer le thème">
+                    <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+                    <i data-lucide="moon" class="w-4 h-4 block dark:hidden text-slate-600"></i>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-24 md:pb-10">
+
+        <!-- ================= TAB 1: DASHBOARD ================= -->
+        <section id="tab-dashboard" class="tab-content fade-in space-y-5">
+            <!-- Compact Hero Banner Countdown & Targets -->
+            <div class="rounded-2xl bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 text-white px-5 py-3.5 border border-slate-700/60 shadow-lg flex flex-col md:flex-row md:items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:text-sm">
+                    <span class="inline-flex items-center gap-1.5 font-bold text-emerald-400">
+                        <i data-lucide="flag" class="w-4 h-4"></i> Paris 2027 (4 avril)
+                    </span>
+                    <span class="text-slate-600 hidden sm:inline">|</span>
+                    <span class="text-slate-300">Objectif : <strong class="text-white">3h15</strong></span>
+                    <span class="text-slate-300">Allure cible : <strong class="text-emerald-400">4:37/km</strong></span>
+                    <span class="text-slate-300">Poids cible : <strong class="text-blue-400">84-85 kg</strong></span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0 self-start md:self-auto">
+                    <span class="px-2.5 py-1 rounded-lg bg-white/10 border border-white/10 text-xs font-semibold">
+                        <span id="cd-days" class="text-emerald-400 font-bold">108</span> j
+                    </span>
+                    <span class="px-2.5 py-1 rounded-lg bg-white/10 border border-white/10 text-xs font-semibold">
+                        <span id="cd-weeks" class="text-white font-bold">15</span> sem
+                    </span>
+                </div>
+            </div>
+
+            <!-- Dashboard Action Widgets (Workout of the day + Quick Weight) -->
+            <div id="dash-top-grid" class="grid grid-cols-1 lg:grid-cols-3 gap-6 transition-all duration-300">
+                <!-- Entraînement du jour -->
+                <div id="dash-workout-card" class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between gap-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <div id="dash-workout-icon" class="p-2.5 rounded-xl bg-slate-500/10 text-slate-400">
+                                <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                            </div>
+                            <div>
+                                <div class="flex items-center gap-2">
+                                    <h3 class="font-bold text-base">Entraînement du jour</h3>
+                                    <span id="dash-workout-day-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-300"></span>
+                                </div>
+                                <p id="dash-workout-subtitle" class="text-xs text-slate-500 dark:text-slate-400"></p>
+                            </div>
+                        </div>
+                        <select id="dash-day-selector" onchange="onDashboardDayChange(this.value)" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-medium">
+                            <option value="1">Lundi — Muscu Haut A</option>
+                            <option value="2">Mardi — 10 km à 4:50/km</option>
+                            <option value="3">Mercredi — 5 km EF + Street</option>
+                            <option value="4">Jeudi — Journée de repos</option>
+                            <option value="5">Vendredi — Muscu Haut B</option>
+                            <option value="6">Samedi — Repos actif</option>
+                            <option value="0">Dimanche — Sortie Longue</option>
+                        </select>
+                    </div>
+
+                    <div id="dash-workout-details" class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                        <!-- Populated by JS -->
+                    </div>
+
+                    <!-- Mini recap of completed workouts this week -->
+                    <div class="p-3 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs">
+                        <span class="font-semibold text-emerald-500 flex items-center gap-1.5">
+                            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Déjà fait cette semaine :
+                        </span>
+                        <span class="text-slate-600 dark:text-slate-300"><strong>Mardi :</strong> 10 km à 4:50/km <span class="text-emerald-500 font-semibold">[Validé]</span></span>
+                        <span class="text-slate-600 dark:text-slate-300"><strong>Mercredi :</strong> 5 km EF + Street workout léger <span class="text-emerald-500 font-semibold">[Validé]</span></span>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <button id="dash-workout-toggle-btn" onclick="toggleTodayWorkoutDone()" class="px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 transition-all">
+                            <!-- Populated by JS -->
+                        </button>
+                        <button onclick="switchTab('workouts')" class="text-xs font-medium text-blue-500 hover:underline">Ouvrir le journal complet →</button>
+                    </div>
+                </div>
+
+                <!-- Saisie quotidienne Poids & Masse Grasse -->
+                <div id="dash-weight-card" class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between transition-all duration-300">
+                    <!-- Expanded form (hidden after today's entry) -->
+                    <div id="dash-weight-form-wrapper">
+                        <div class="flex items-center gap-2 mb-1">
+                            <span class="p-2 rounded-lg bg-blue-500/10 text-blue-500"><i data-lucide="scale" class="w-4 h-4"></i></span>
+                            <h3 class="font-bold text-base">Pesée du jour</h3>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Mise à jour instantanée des indicateurs et du graphique.</p>
+                        <form id="dash-weight-form" class="space-y-3">
+                            <div class="grid grid-cols-2 gap-3">
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Poids (kg)</label>
+                                    <input type="number" step="0.1" id="dash-wt-value" required placeholder="87.8" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Masse grasse (%)</label>
+                                    <input type="number" step="0.1" id="dash-wt-fat" placeholder="21.9" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2">
+                                <i data-lucide="check" class="w-4 h-4"></i> Enregistrer
+                            </button>
+                        </form>
+                    </div>
+                    <!-- Compact summary shown once today's weight is logged -->
+                    <div id="dash-weight-compact" class="hidden flex-col justify-between h-full gap-3">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="flex items-center gap-2">
+                                <span class="p-1.5 rounded-lg bg-emerald-500/10 text-emerald-500"><i data-lucide="check-circle-2" class="w-4 h-4"></i></span>
+                                <span class="font-bold text-sm">Pesée du jour validée</span>
+                            </div>
+                        </div>
+                        <div id="dash-wt-compact-values" class="text-xl font-extrabold text-blue-500 leading-tight"></div>
+                        <button onclick="switchTab('weight')" class="text-xs font-semibold text-blue-500 hover:underline self-start flex items-center gap-1">
+                            Modifier dans l'onglet Poids →
+                        </button>
+                    </div>
+                    <div id="dash-wt-last-info" class="mt-4 pt-3 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 flex justify-between">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- NEW: Compteur de sommeil simple (Objectif 8h) -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="p-2.5 rounded-xl bg-indigo-500/10 text-indigo-400 shrink-0">
+                        <i data-lucide="moon" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h3 class="font-bold text-base">Sommeil de la nuit</h3>
+                            <span id="dash-sleep-badge" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400">Objectif : 8h00</span>
+                        </div>
+                        <p id="dash-sleep-status" class="text-xs text-slate-500 dark:text-slate-400">Saisissez votre durée de sommeil pour optimiser votre récupération.</p>
+                    </div>
+                </div>
+                <div class="flex-1 max-w-md w-full space-y-1.5">
+                    <div class="flex justify-between text-xs font-semibold">
+                        <span id="dash-sleep-value-label" class="text-indigo-400">0h00 / 8h00</span>
+                        <span id="dash-sleep-pct-label" class="text-slate-500">0%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                        <div id="dash-sleep-bar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 0%"></div>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="adjustSleep(-0.5)" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-sm flex items-center justify-center transition-colors" title="Retirer 30 min">-</button>
+                    <input type="number" step="0.5" min="0" max="16" id="dash-sleep-input" onchange="setSleepHours(this.value)" class="w-20 px-2 py-1.5 text-center rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500" placeholder="7.5">
+                    <button type="button" onclick="adjustSleep(0.5)" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 font-bold text-sm flex items-center justify-center transition-colors" title="Ajouter 30 min">+</button>
+                </div>
+            </div>
+
+            <!-- NEW: Repas de la journée avec quantités -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="font-bold text-base flex items-center gap-2">
+                            <i data-lucide="utensils" class="w-4 h-4 text-emerald-500"></i> Repas de la journée (quantités exactes)
+                        </h3>
+                        <p id="dash-meals-subtitle" class="text-xs text-slate-500 dark:text-slate-400">Adapté automatiquement au type d'entraînement du jour.</p>
+                    </div>
+                    <button onclick="switchTab('nutrition')" class="text-xs font-medium text-emerald-500 hover:underline self-start sm:self-auto">Voir Meal Prep 7j & Liste de courses →</button>
+                </div>
+
+                <!-- Live Daily Macros Bar -->
+                <div id="dash-meals-progress" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+                    <!-- Populated by JS -->
+                </div>
+
+                <!-- 4 Meals Cards -->
+                <div id="dash-meals-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 2: WORKOUTS ================= -->
+        <section id="tab-workouts" class="tab-content hidden fade-in space-y-6">
+            <!-- Sub-tabs inside Entraînements -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="w-subtab-btn-journal" onclick="switchWorkoutSubtab('journal')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white transition-all flex items-center gap-2">
+                    <i data-lucide="calendar-days" class="w-4 h-4"></i> Journal & Plan 16 sem.
+                </button>
+                <button type="button" id="w-subtab-btn-guide" onclick="switchWorkoutSubtab('guide')" class="px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-amber-500/40 transition-all flex items-center gap-2">
+                    <i data-lucide="book-open" class="w-4 h-4 text-amber-500"></i> Aide musculation & Abdos 15 min
+                </button>
+            </div>
+
+            <div id="workout-subtab-journal" class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Add Workout Form -->
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm h-fit">
+                    <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-emerald-500"></i> Ajouter une séance
+                    </h2>
+                    <form id="workout-form" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Date</label>
+                            <input type="date" id="w-date" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Type de séance</label>
+                            <select id="w-type" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="Course EF">Course — Endurance Fondamentale (EF)</option>
+                                <option value="Fractionné">Course — Fractionné / VMA</option>
+                                <option value="Seuil">Course — Seuil (4:15-4:25/km)</option>
+                                <option value="Allure Marathon">Course — Allure Marathon (4:37/km)</option>
+                                <option value="Sortie Longue">Course — Sortie Longue</option>
+                                <option value="Musculation Haut">Musculation — Haut du corps</option>
+                                <option value="Puissance">Musculation — Puissance & Renfo</option>
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label id="w-dist-label" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Distance (km)</label>
+                                <input type="number" step="0.1" id="w-distance" placeholder="ex: 12.5" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Durée (min)</label>
+                                <input type="number" id="w-duration" required placeholder="ex: 60" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+                        <div>
+                            <label id="w-metric-label" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Allure / Charge clé</label>
+                            <input type="text" id="w-metric" placeholder="ex: 4:37/km ou Développé couché 4x8@80kg" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Notes & Sensations</label>
+                            <textarea id="w-notes" rows="2" placeholder="RPE, météo, énergie..." class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors shadow-lg shadow-emerald-600/20">
+                            Enregistrer la séance
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Workouts List & Filters -->
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                            <h2 class="font-bold text-lg">Journal d'entraînement</h2>
+                            <div class="flex flex-wrap gap-2">
+                                <select id="w-filter" onchange="renderWorkouts()" class="px-3 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs font-medium">
+                                    <option value="all">Toutes les séances</option>
+                                    <option value="run">Course à pied uniquement</option>
+                                    <option value="gym">Musculation / Puissance</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="workouts-list" class="space-y-3 max-h-[420px] overflow-y-auto pr-1">
+                            <!-- Populated by JS -->
+                        </div>
+                    </div>
+
+                    <!-- Weekly Hybrid Plan Template -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                            <div>
+                                <h3 class="font-bold text-base flex items-center gap-2">
+                                    <i data-lucide="calendar-days" class="w-4 h-4 text-blue-500"></i>
+                                    <span id="weekly-plan-title">Plan de la semaine en cours</span>
+                                </h3>
+                                <p id="weekly-plan-range" class="text-xs text-slate-500 dark:text-slate-400">Progression vers le Marathon de Paris 3h15 (4 avril 2027).</p>
+                            </div>
+                            <div class="flex items-center gap-1.5 self-start sm:self-auto">
+                                <button type="button" onclick="changePlanWeek(-1)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors" title="Semaine précédente">
+                                    <i data-lucide="chevron-left" class="w-3.5 h-3.5"></i> Préc.
+                                </button>
+                                <button type="button" onclick="changePlanWeek(0)" class="px-2.5 py-1.5 rounded-lg bg-blue-500/10 text-blue-500 hover:bg-blue-500/20 text-xs font-semibold transition-colors">
+                                    Aujourd'hui
+                                </button>
+                                <button type="button" onclick="changePlanWeek(1)" class="px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-semibold flex items-center gap-1 transition-colors" title="Semaine suivante">
+                                    Suiv. <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <div id="weekly-plan-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                            <!-- Populated dynamically by renderWeeklyPlan() -->
+                        </div>
+                    </div>
+
+                    <!-- Plan complet 16 semaines jusqu'au Marathon de Paris -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <h3 class="font-bold text-base flex items-center gap-2">
+                                    <i data-lucide="route" class="w-4 h-4 text-emerald-500"></i>
+                                    Plan complet jusqu'au Marathon de Paris (4 avril 2027)
+                                </h3>
+                                <p class="text-xs text-slate-500 dark:text-slate-400">Progression sur 16 semaines vers 3h15 (4:37/km) + 2 séances muscu/sem. Cliquez sur une semaine pour l'ouvrir.</p>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 self-start sm:self-auto">
+                                4 phases • Affûtage inclus
+                            </span>
+                        </div>
+                        <div id="marathon-roadmap-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[380px] overflow-y-auto pr-1 text-xs">
+                            <!-- Populated dynamically by renderMarathonRoadmap() -->
+                        </div>
+                    </div>
+
+                    <!-- Coach IA Gemini -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                        <div class="flex items-center justify-between gap-3">
+                            <div class="flex items-center gap-2.5">
+                                <div class="p-2 rounded-xl bg-gradient-to-br from-blue-500/20 to-emerald-500/20 text-blue-500">
+                                    <i data-lucide="sparkles" class="w-4 h-4"></i>
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-base">Coach IA Gemini</h3>
+                                    <p class="text-xs text-slate-500 dark:text-slate-400">Analyse vos séances, votre poids et adapte votre plan Marathon 3h15.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="askGeminiCoach('Analyse ma semaine et donne-moi un conseil pour la suite de ma prépa 3h15.')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-blue-500/10 hover:text-blue-500 text-xs font-medium transition-colors">Analyser ma semaine</button>
+                            <button type="button" onclick="askGeminiCoach('Modifie vendredi : remplace la musculation par un jour de repos et adapte la nutrition.')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/10 hover:text-emerald-500 text-xs font-medium transition-colors">Passer vendredi en repos</button>
+                            <button type="button" onclick="askGeminiCoach('Modifie dimanche : passe la sortie longue à 22 km avec 6 km à 4:37/km et passe la journée en recharge glucidique.')" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-emerald-500/10 hover:text-emerald-500 text-xs font-medium transition-colors">Ajuster sortie longue dimanche</button>
+                            <button type="button" onclick="resetCoachOverrides()" class="px-3 py-1.5 rounded-lg bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 text-xs font-medium transition-colors">Réinitialiser le plan IA</button>
+                        </div>
+                        <form id="gemini-coach-form" class="flex gap-2">
+                            <input type="text" id="gemini-coach-input" placeholder="Ex: Remplace mardi par 8×400m ou passe jeudi en sortie EF..." class="flex-1 px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            <button type="submit" id="gemini-coach-btn" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold flex items-center gap-1.5 transition-colors shrink-0">
+                                <i data-lucide="send" class="w-4 h-4"></i> Demander
+                            </button>
+                        </form>
+                        <div id="gemini-coach-response" class="hidden p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm leading-relaxed whitespace-pre-line"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sub-tab: Aide musculation & Séance abdos 15 min -->
+            <div id="workout-subtab-guide" class="hidden space-y-6">
+                <!-- Séance Abdos 15 min -->
+                <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/60 text-white rounded-2xl p-6 border border-amber-500/30 shadow-lg space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 mb-2">
+                                Routine régulière • 2 à 3× / semaine
+                            </span>
+                            <h2 class="font-bold text-xl flex items-center gap-2">
+                                <i data-lucide="timer" class="w-5 h-5 text-amber-400"></i> Séance Abdos & Gainage — 15 minutes
+                            </h2>
+                            <p class="text-xs text-slate-300 mt-1">Idéale en fin de séance muscu ou après un footing EF pour stabiliser le bassin sur marathon.</p>
+                        </div>
+                        <button type="button" onclick="logQuickAbsWorkout()" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-sm flex items-center gap-2 transition-colors shrink-0 self-start sm:self-auto">
+                            <i data-lucide="check-circle-2" class="w-4 h-4"></i> Valider la séance (15 min)
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+                        <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                            <div class="font-bold text-amber-300">1. Planche frontale</div>
+                            <div class="text-slate-300">45 s effort / 15 s repos</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                            <div class="font-bold text-amber-300">2. Gainage latéral (D/G)</div>
+                            <div class="text-slate-300">30 s / côté (bassin haut)</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                            <div class="font-bold text-amber-300">3. Dead Bug</div>
+                            <div class="text-slate-300">45 s lent & contrôlé</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                            <div class="font-bold text-amber-300">4. Relevés de genoux</div>
+                            <div class="text-slate-300">45 s (suspendu ou sol)</div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-white/5 border border-white/10 space-y-1">
+                            <div class="font-bold text-amber-300">5. Mountain Climbers</div>
+                            <div class="text-slate-300">45 s dynamique • ×3 tours</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Guide des types de mouvement -->
+                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+                        <div class="flex items-center gap-2 text-emerald-500 font-bold text-base">
+                            <i data-lucide="arrow-right-circle" class="w-5 h-5"></i> Poussée Horizontale
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Cible : pectoraux, deltoïdes antérieurs, triceps.</p>
+                        <ul class="text-sm space-y-1 list-disc list-inside text-slate-700 dark:text-slate-200">
+                            <li>Développé couché barre / haltères</li>
+                            <li>Développé incliné haltères</li>
+                            <li>Pompes (lestées ou explosives)</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+                        <div class="flex items-center gap-2 text-blue-500 font-bold text-base">
+                            <i data-lucide="arrow-up-circle" class="w-5 h-5"></i> Poussée Verticale
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Cible : épaules (deltoïdes), triceps, haut du dos.</p>
+                        <ul class="text-sm space-y-1 list-disc list-inside text-slate-700 dark:text-slate-200">
+                            <li>Développé militaire barre / haltères</li>
+                            <li>Arnold Press</li>
+                            <li>Pike Push-ups (poids du corps)</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+                        <div class="flex items-center gap-2 text-amber-500 font-bold text-base">
+                            <i data-lucide="arrow-left-circle" class="w-5 h-5"></i> Tirage Horizontal
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Cible : épaisseur du dos, rhomboïdes, posture de course.</p>
+                        <ul class="text-sm space-y-1 list-disc list-inside text-slate-700 dark:text-slate-200">
+                            <li>Rowing barre ou haltère unilatéral</li>
+                            <li>Tirage poulie basse (prise neutre)</li>
+                            <li>Rowing inversé (street workout)</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+                        <div class="flex items-center gap-2 text-violet-400 font-bold text-base">
+                            <i data-lucide="arrow-down-circle" class="w-5 h-5"></i> Tirage Vertical
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Cible : grand dorsal (largeur du dos), biceps.</p>
+                        <ul class="text-sm space-y-1 list-disc list-inside text-slate-700 dark:text-slate-200">
+                            <li>Tractions pronation / supination</li>
+                            <li>Tirage vertical poulie haute</li>
+                            <li>Tractions assistées à l'élastique</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+                        <div class="flex items-center gap-2 text-rose-500 font-bold text-base">
+                            <i data-lucide="zap" class="w-5 h-5"></i> Explosivité & Puissance
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Cible : recrutement nerveux & économie de course.</p>
+                        <ul class="text-sm space-y-1 list-disc list-inside text-slate-700 dark:text-slate-200">
+                            <li>Pompes explosives / claquées</li>
+                            <li>Box jumps (légers, peu de volume)</li>
+                            <li>Lancers de medecine ball</li>
+                        </ul>
+                    </div>
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-2">
+                        <div class="flex items-center gap-2 text-indigo-400 font-bold text-base">
+                            <i data-lucide="shield" class="w-5 h-5"></i> Chaîne Inférieure & Posture
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">À doser légèrement pendant la prépa marathon.</p>
+                        <ul class="text-sm space-y-1 list-disc list-inside text-slate-700 dark:text-slate-200">
+                            <li>Fentes marchées ou bulgares (légères)</li>
+                            <li>Soulevé de terre jambes tendues (ischios)</li>
+                            <li>Mollets debout (renfo tendon d'Achille)</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 3: WEIGHT ================= -->
+        <section id="tab-weight" class="tab-content hidden fade-in space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Reste à perdre (cible 84.5 kg)</div>
+                    <div id="wt-remaining" class="text-2xl font-extrabold text-blue-500 mt-1">-- kg</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Rythme hebdomadaire conseillé</div>
+                    <div id="wt-weekly-rate" class="text-2xl font-extrabold text-emerald-500 mt-1">-- g / sem</div>
+                </div>
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <div class="text-xs font-medium text-slate-500 dark:text-slate-400">Masse maigre estimée</div>
+                    <div id="wt-lean-mass" class="text-2xl font-extrabold text-violet-400 mt-1">-- kg</div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm h-fit">
+                    <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-blue-500"></i> Ajouter une pesée
+                    </h2>
+                    <form id="weight-form" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Date</label>
+                            <input type="date" id="wt-date" required class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Poids (kg)</label>
+                                <input type="number" step="0.1" id="wt-value" required placeholder="87.8" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Masse grasse (%)</label>
+                                <input type="number" step="0.1" id="wt-fat" placeholder="21.9" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-semibold text-sm transition-colors shadow-lg shadow-blue-600/20">
+                            Enregistrer la pesée
+                        </button>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-2 space-y-6">
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                        <h3 class="font-bold text-base mb-4">Évolution du poids</h3>
+                        <div class="h-64 w-full">
+                            <canvas id="weightChart"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm overflow-x-auto">
+                        <h3 class="font-bold text-base mb-4">Historique des pesées</h3>
+                        <table class="w-full text-sm text-left">
+                            <thead class="text-xs text-slate-500 uppercase border-b border-slate-200 dark:border-slate-800">
+                                <tr>
+                                    <th class="py-2 px-2">Date</th>
+                                    <th class="py-2 px-2">Poids</th>
+                                    <th class="py-2 px-2">Masse grasse</th>
+                                    <th class="py-2 px-2">Masse maigre</th>
+                                    <th class="py-2 px-2 text-right">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody id="weight-table-body" class="divide-y divide-slate-100 dark:divide-slate-800/60">
+                                <!-- Populated by JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ================= TAB 4: NUTRITION ================= -->
+        <section id="tab-nutrition" class="tab-content hidden fade-in space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="flex flex-wrap items-center gap-2">
+                    <button type="button" id="btn-day-rest" onclick="setDayType('rest')" class="px-3 py-2 rounded-xl text-xs font-semibold border transition-all">Repos (2300 kcal)</button>
+                    <button type="button" id="btn-day-normal" onclick="setDayType('normal')" class="px-3 py-2 rounded-xl text-xs font-semibold border transition-all">Normal (2450 kcal)</button>
+                    <button type="button" id="btn-day-long" onclick="setDayType('long')" class="px-3 py-2 rounded-xl text-xs font-semibold border transition-all">Sortie Longue (2650 kcal)</button>
+                </div>
+                <button type="button" onclick="resetTodayMeals()" class="px-3 py-2 rounded-xl text-xs font-semibold bg-rose-500/10 text-rose-500 hover:bg-rose-500/20 transition-colors">
+                    Réinitialiser la journée
+                </button>
+            </div>
+
+            <div id="nutrition-bars" class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Populated by JS -->
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm h-fit">
+                    <h2 class="font-bold text-lg mb-4 flex items-center gap-2">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-emerald-500"></i> Ajouter un repas / extra
+                    </h2>
+                    <form id="meal-form" class="space-y-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Nom du repas</label>
+                            <input type="text" id="m-name" required placeholder="ex: Collation protéinée" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Calories (kcal)</label>
+                                <input type="number" id="m-cal" required placeholder="350" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Protéines (g)</label>
+                                <input type="number" id="m-pro" required placeholder="25" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Glucides (g)</label>
+                                <input type="number" id="m-carb" required placeholder="40" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Lipides (g)</label>
+                                <input type="number" id="m-fat" required placeholder="10" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            </div>
+                        </div>
+                        <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm transition-colors shadow-lg shadow-emerald-600/20">
+                            Ajouter au journal
+                        </button>
+                    </form>
+                </div>
+
+                <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm">
+                    <h3 class="font-bold text-base mb-4">Repas enregistrés aujourd'hui</h3>
+                    <div id="meals-list" class="space-y-3 max-h-[340px] overflow-y-auto pr-1">
+                        <!-- Populated by JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Meal Prep 7 jours -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div>
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="calendar" class="w-4 h-4 text-emerald-500"></i> Repas à venir / Meal Prep (7 jours — 100 % Végétarien)
+                    </h3>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Quantités adaptées automatiquement à chaque jour du plan d'entraînement.</p>
+                </div>
+                <div id="meal-prep-7days" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+                    <!-- Populated by JS -->
+                </div>
+            </div>
+
+            <!-- Liste de courses -->
+            <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                <div class="flex items-center justify-between gap-3">
+                    <h3 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="shopping-cart" class="w-4 h-4 text-blue-500"></i> Liste de courses agrégée (7 jours)
+                    </h3>
+                    <button type="button" onclick="copyShoppingList()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5 transition-colors">
+                        <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copier
+                    </button>
+                </div>
+                <ul id="shopping-list-7days" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    <!-- Populated by JS -->
+                </ul>
+            </div>
+        </section>
+
+        <!-- ================= TAB 5: GOOGLE DRIVE SYNC ================= -->
+        <section id="tab-sync" class="tab-content hidden fade-in space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-4">
+                    <h2 class="font-bold text-lg flex items-center gap-2">
+                        <i data-lucide="cloud" class="w-5 h-5 text-blue-500"></i> Synchronisation Google Sheets / Drive
+                    </h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                        Collez l'URL de votre Web App Google Apps Script (se terminant par <code>/exec</code>) pour sauvegarder et retrouver vos données sur tous vos appareils.
+                    </p>
+                    <div class="space-y-3">
+                        <input type="url" id="gas-url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="saveGasUrl()" class="px-4 py-2 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-sm font-semibold transition-colors">
+                                Sauvegarder l'URL
+                            </button>
+                            <button type="button" onclick="syncWithGoogleSheets('push')" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-semibold flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="upload-cloud" class="w-4 h-4"></i> Envoyer vers Drive
+                            </button>
+                            <button type="button" onclick="syncWithGoogleSheets('pull')" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold flex items-center gap-1.5 transition-colors">
+                                <i data-lucide="download-cloud" class="w-4 h-4"></i> Récupérer de Drive
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                        <h3 class="font-bold text-sm">Exports locaux (.csv / .json)</h3>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" onclick="exportCSV('workouts')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700">CSV Entraînements</button>
+                            <button type="button" onclick="exportCSV('weights')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700">CSV Pesées</button>
+                            <button type="button" onclick="exportJSON()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-semibold hover:bg-slate-200 dark:hover:bg-slate-700">Sauvegarde (.json)</button>
+                            <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-blue-500/10 text-blue-500 text-xs font-semibold hover:bg-blue-500/20">
+                                Importer (.json)
+                                <input type="file" accept=".json" onchange="importJSON(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white dark:bg-slate-900 rounded-2xl p-5 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between gap-2">
+                        <h3 class="font-bold text-base">Script Google Apps Script</h3>
+                        <button type="button" onclick="copyGasSnippet()" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold flex items-center gap-1.5">
+                            <i data-lucide="copy" class="w-3.5 h-3.5"></i> Copier le code
+                        </button>
+                    </div>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">
+                        Dans votre Google Sheet : <strong>Extensions &gt; Apps Script</strong>, collez ce code puis déployez en tant qu'<strong>Application Web</strong> (Exécuter en tant que : <em>Moi</em>, Accès : <em>Tout le monde</em>).
+                    </p>
+                    <pre id="gas-snippet" class="p-3 rounded-xl bg-slate-950 text-emerald-400 text-[11px] overflow-x-auto leading-relaxed">function doGet() {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  var val = sheet.getRange('A1').getValue();
+  return ContentService.createTextOutput(val || '{}')
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  sheet.getRange('A1').setValue(e.postData.contents);
+  return ContentService.createTextOutput(JSON.stringify({ status: 'ok' }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/90 dark:bg-slate-950/90 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium border border-transparent">
+            <i data-lucide="layout-dashboard" class="w-5 h-5"></i> Accueil
+        </button>
+        <button onclick="switchTab('workouts')" data-tab="workouts" class="nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium border border-transparent">
+            <i data-lucide="dumbbell" class="w-5 h-5"></i> Séances
+        </button>
+        <button onclick="switchTab('weight')" data-tab="weight" class="nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium border border-transparent">
+            <i data-lucide="scale" class="w-5 h-5"></i> Poids
+        </button>
+        <button onclick="switchTab('nutrition')" data-tab="nutrition" class="nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium border border-transparent">
+            <i data-lucide="utensils" class="w-5 h-5"></i> Nutrition
+        </button>
+        <button onclick="switchTab('sync')" data-tab="sync" class="nav-btn flex flex-col items-center gap-0.5 px-2 py-1 rounded-lg text-[10px] font-medium border border-transparent">
+            <i data-lucide="cloud" class="w-5 h-5"></i> Drive
+        </button>
+    </nav>
+
+    <script>
+        const STORAGE_KEY = 'hybridtrack_paris2027_v2';
+        const MARATHON_DATE = new Date('2027-04-04T08:00:00');
+        const TARGET_WEIGHT = 84.5;
+
+        const DEFAULT_STATE = {
+            theme: 'dark',
+            dayType: 'rest', // 'rest' (2300 kcal), 'normal' (2450 kcal) or 'long' (2650 kcal)
+            selectedDayIndex: 4, // Jeudi = Journée de repos par défaut
+            completedPlanDays: {}, // key: 'YYYY-MM-DD' -> boolean
+            checkedPlanMeals: {},  // key: 'YYYY-MM-DD' -> { breakfast: bool, lunch: bool, snack: bool, dinner: bool }
+            sleepLogs: {},         // key: 'YYYY-MM-DD' -> hours (number)
+            customPlanOverrides: {}, // key: dayIndex (0-6) -> { title, details, type, dayType, tag, duration, target }
+            gasUrl: '',
+            workouts: [
+                { id: 1, date: '2026-12-16', type: 'Course EF', distance: 5.0, duration: 40, metric: '5 km EF + Street workout léger', notes: 'Bonne récupération active et renforcement léger.' },
+                { id: 2, date: '2026-12-15', type: 'Course EF', distance: 10.0, duration: 48, metric: '4:50/km (48 min 20 s)', notes: 'Allure soutenue et régulière.' },
+                { id: 3, date: '2026-12-13', type: 'Sortie Longue', distance: 18.0, duration: 96, metric: '5:20/km moy, finish 4:37', notes: 'Derniers 3 km à allure marathon.' }
+            ],
+            weights: [
+                { id: 1, date: '2026-12-03', weight: 88.6, fat: 22.3 },
+                { id: 2, date: '2026-12-10', weight: 88.3, fat: 22.1 },
+                { id: 3, date: '2026-12-17', weight: 88.0, fat: 22.0 }
+            ],
+            meals: [
+                { id: 1, name: 'Petit-déjeuner (Flocons d\'avoine + Whey + Banane)', cal: 500, pro: 40, carb: 60, fat: 11 },
+                { id: 2, name: 'Déjeuner (Tofu ferme + Riz basmati + Légumes)', cal: 660, pro: 52, carb: 70, fat: 15 }
+            ]
+        };
+
+        // ================= WEEKLY HYBRID PLAN & MEAL PREP TEMPLATES =================
+        const BASE_WEEKLY_PLAN = {
+            1: {
+                dayName: 'Lundi', tag: 'Jour Musculation', tagColor: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+                title: 'Musculation Haut du Corps A', duration: '60 min', target: 'Force & Hypertrophie',
+                details: 'Développé couché 4x6-8 • Tractions lestées 4x8 • Développé militaire 3x10 • Rowing barre 4x8 • Gainage 3x1 min',
+                type: 'gym', dayType: 'normal'
+            },
+            2: {
+                dayName: 'Mardi', tag: 'Séance Validée', tagColor: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+                title: '10 km à 4:50/km', duration: '48 min 20 s', target: '4:50 /km (10 km)',
+                details: 'Séance effectuée et validée ! Allure régulière à 4:50/km sur 10 km.',
+                type: 'run', dayType: 'normal'
+            },
+            3: {
+                dayName: 'Mercredi', tag: 'Séance Validée', tagColor: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
+                title: '5 km EF + Street workout léger', duration: '40-45 min', target: 'Endurance & Renfo',
+                details: 'Séance effectuée et validée ! 5 km en endurance fondamentale suivis d\'un street workout léger.',
+                type: 'run', dayType: 'normal'
+            },
+            4: {
+                dayName: 'Jeudi', tag: 'Journée de repos', tagColor: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
+                title: 'Journée de repos & Récupération', duration: 'Repos', target: 'Récupération active',
+                details: 'Après vos 10 km de mardi et 5 km + street workout de mercredi, place à la récupération : hydratation, marche légère et mobilité.',
+                type: 'rest', dayType: 'rest'
+            },
+            5: {
+                dayName: 'Vendredi', tag: 'Jour Musculation', tagColor: 'bg-amber-500/10 text-amber-500 border-amber-500/20',
+                title: 'Musculation Haut B & Puissance', duration: '55 min', target: 'Explosivité & Maintien',
+                details: 'Développé incliné haltères 4x8 • Tirage vertical 4x10 • Pompes explosives 3x8 • Élévations latérales 3x15',
+                type: 'gym', dayType: 'normal'
+            },
+            6: {
+                dayName: 'Samedi', tag: 'Repos actif', tagColor: 'bg-slate-500/10 text-slate-400 border-slate-500/20',
+                title: 'Repos actif & Mobilité', duration: '30 min', target: 'Récupération',
+                details: 'Marche légère, étirements hanches/mollets, hydratation & recharge glucidique douce.',
+                type: 'rest', dayType: 'rest'
+            },
+            0: {
+                dayName: 'Dimanche', tag: 'Sortie Longue', tagColor: 'bg-violet-500/10 text-violet-400 border-violet-500/20',
+                title: 'Sortie Longue Progressive', duration: '95-125 min', target: '18 à 24 km • Finish 4:37/km',
+                details: 'Départ cool à 5:25/km puis derniers 3 à 5 km progressifs à allure marathon (4:37/km).',
+                type: 'run', dayType: 'long'
+            }
+        };
+
+        const WEEKLY_PLAN = {};
+        function applyPlanOverrides() {
+            const overrides = state.customPlanOverrides || {};
+            Object.keys(BASE_WEEKLY_PLAN).forEach(k => {
+                WEEKLY_PLAN[k] = { ...BASE_WEEKLY_PLAN[k], ...(overrides[k] || {}) };
+            });
+        }
+        function resetCoachOverrides() {
+            state.customPlanOverrides = {};
+            applyPlanOverrides();
+            saveState();
+            renderDashboardWidgets();
+            renderWeeklyPlan();
+            renderNutrition();
+            renderMealPrepAndShoppingList();
+            renderCharts();
+            showToast('Programme et nutrition réinitialisés au plan initial.', 'info');
+        }
+        function getDailyMealPlan(dayType) {
+            const isLong = dayType === 'long';
+            const isRest = dayType === 'rest';
+            return {
+                breakfast: {
+                    label: 'Petit-déjeuner',
+                    cal: isLong ? 660 : isRest ? 500 : 540, pro: isLong ? 44 : 40, carb: isLong ? 95 : isRest ? 60 : 70, fat: 11,
+                    items: [
+                        { name: 'Flocons d\'avoine', qty: isLong ? 100 : isRest ? 65 : 75, unit: 'g' },
+                        { name: 'Whey protéine', qty: 30, unit: 'g' },
+                        { name: 'Banane', qty: 1, unit: 'unité' },
+                        { name: 'Lait demi-écrémé', qty: 200, unit: 'ml' }
+                    ]
+                },
+                lunch: {
+                    label: 'Déjeuner',
+                    cal: isLong ? 810 : isRest ? 660 : 720, pro: 52, carb: isLong ? 108 : isRest ? 70 : 85, fat: 16,
+                    items: [
+                        { name: 'Tofu ferme mariné', qty: 220, unit: 'g' },
+                        { name: 'Riz basmati cru', qty: isLong ? 130 : isRest ? 80 : 100, unit: 'g' },
+                        { name: 'Brocoli / légumes verts', qty: 200, unit: 'g' },
+                        { name: 'Huile d\'olive', qty: 10, unit: 'ml' }
+                    ]
+                },
+                snack: {
+                    label: 'Collation pré/post',
+                    cal: isLong ? 420 : isRest ? 310 : 340, pro: 32, carb: isLong ? 58 : isRest ? 32 : 38, fat: 8,
+                    items: [
+                        { name: 'Fromage blanc 0%', qty: 250, unit: 'g' },
+                        { name: 'Pain complet / miel', qty: isLong ? 60 : isRest ? 30 : 40, unit: 'g' },
+                        { name: 'Amandes', qty: 15, unit: 'g' }
+                    ]
+                },
+                dinner: {
+                    label: 'Dîner',
+                    cal: isLong ? 760 : isRest ? 640 : 680, pro: 48, carb: isLong ? 84 : isRest ? 60 : 70, fat: 20,
+                    items: [
+                        { name: 'Seitan ou tempeh', qty: 180, unit: 'g' },
+                        { name: 'Patate douce', qty: isLong ? 300 : isRest ? 200 : 250, unit: 'g' },
+                        { name: 'Légumes variés', qty: 200, unit: 'g' },
+                        { name: 'Œufs', qty: 2, unit: 'unités' }
+                    ]
+                }
+            };
+        }
+
+        function getTodayKey() {
+            return new Date().toISOString().slice(0, 10);
+        }
+
+        let state = loadState();
+        let weightChartInstance = null;
+        let macrosChartInstance = null;
+        let planWeekOffset = 0;
+
+        // Plan progressif 16 semaines : du 14 déc. 2026 au 4 avril 2027 (Marathon de Paris)
+        const MARATHON_ROADMAP = [
+            { offset: 0, week: 'S1', dates: '14 - 20 déc.', phase: 'Base', phaseCls: 'bg-blue-500/10 text-blue-500 border-blue-500/20', vol: '~35 km', key: '10 km à 4:50 + 5 km EF/Street', longRun: '16 km (finish 4:37)' },
+            { offset: 1, week: 'S2', dates: '21 - 27 déc.', phase: 'Base', phaseCls: 'bg-blue-500/10 text-blue-500 border-blue-500/20', vol: '~40 km', key: '3×2000m @ 4:25/km', longRun: '18 km EF' },
+            { offset: 2, week: 'S3', dates: '28 déc. - 3 janv.', phase: 'Base', phaseCls: 'bg-blue-500/10 text-blue-500 border-blue-500/20', vol: '~44 km', key: '6 km à Allure Marathon (4:37)', longRun: '20 km progressif' },
+            { offset: 3, week: 'S4', dates: '4 - 10 janv.', phase: 'Assimilation', phaseCls: 'bg-slate-500/10 text-slate-400 border-slate-500/20', vol: '~34 km', key: '8×400m @ 4:05/km (dynamique)', longRun: '14 km cool EF' },
+            { offset: 4, week: 'S5', dates: '11 - 17 janv.', phase: 'Seuil & Vol.', phaseCls: 'bg-amber-500/10 text-amber-500 border-amber-500/20', vol: '~48 km', key: '3×3000m @ 4:20/km', longRun: '22 km (4 km @ 4:37)' },
+            { offset: 5, week: 'S6', dates: '18 - 24 janv.', phase: 'Seuil & Vol.', phaseCls: 'bg-amber-500/10 text-amber-500 border-amber-500/20', vol: '~52 km', key: '2×4000m @ 4:22/km', longRun: '24 km (6 km @ 4:37)' },
+            { offset: 6, week: 'S7', dates: '25 - 31 janv.', phase: 'Seuil & Vol.', phaseCls: 'bg-amber-500/10 text-amber-500 border-amber-500/20', vol: '~55 km', key: '10 km progressif (fin 4:25)', longRun: '26 km (8 km @ 4:37)' },
+            { offset: 7, week: 'S8', dates: '1 - 7 fév.', phase: 'Assimilation', phaseCls: 'bg-slate-500/10 text-slate-400 border-slate-500/20', vol: '~38 km', key: '6×1000m @ 4:15/km', longRun: '16 km EF' },
+            { offset: 8, week: 'S9', dates: '8 - 14 fév.', phase: 'Spécifique', phaseCls: 'bg-violet-500/10 text-violet-400 border-violet-500/20', vol: '~58 km', key: '3×3000m @ 4:37/km (AM)', longRun: '28 km (10 km @ 4:37)' },
+            { offset: 9, week: 'S10', dates: '15 - 21 fév.', phase: 'Spécifique', phaseCls: 'bg-violet-500/10 text-violet-400 border-violet-500/20', vol: '~62 km', key: '2×5000m @ 4:35/km', longRun: '30 km (12 km @ 4:37)' },
+            { offset: 10, week: 'S11', dates: '22 - 28 fév.', phase: 'Assimilation', phaseCls: 'bg-slate-500/10 text-slate-400 border-slate-500/20', vol: '~42 km', key: 'Semi test ou 15 km tempo', longRun: '18 km EF' },
+            { offset: 11, week: 'S12', dates: '1 - 7 mars', phase: 'Spécifique +', phaseCls: 'bg-violet-500/10 text-violet-400 border-violet-500/20', vol: '~64 km', key: '3×4000m @ 4:37/km (AM)', longRun: '32 km (14 km @ 4:37)' },
+            { offset: 12, week: 'S13', dates: '8 - 14 mars', phase: 'Pic Charge', phaseCls: 'bg-rose-500/10 text-rose-500 border-rose-500/20', vol: '~66 km', key: '2×6000m @ 4:37/km (AM)', longRun: '30 km (15 km @ 4:37)' },
+            { offset: 13, week: 'S14', dates: '15 - 21 mars', phase: 'Affûtage 1', phaseCls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', vol: '~50 km', key: '3×2000m @ 4:37/km (AM)', longRun: '22 km (8 km @ 4:37)' },
+            { offset: 14, week: 'S15', dates: '22 - 28 mars', phase: 'Affûtage 2', phaseCls: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20', vol: '~36 km', key: '2×2000m @ 4:37/km (aisance)', longRun: '14 km EF' },
+            { offset: 15, week: 'S16', dates: '29 mars - 4 avr.', phase: 'COURSE', phaseCls: 'bg-emerald-600 text-white border-emerald-600', vol: '42.2 km', key: 'Footing 25 min + lignes droites', longRun: 'MARATHON DE PARIS (3h15)' }
+        ];
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) return { ...DEFAULT_STATE, ...JSON.parse(raw) };
+            } catch (e) {
+                console.error('Erreur chargement localStorage:', e);
+            }
+            return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+                const badge = document.getElementById('sync-status-badge');
+                if (badge) {
+                    badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Sauvegardé`;
+                }
+            } catch (e) {
+                showToast('Erreur de sauvegarde locale', 'error');
+            }
+        }
+
+        // ================= UI HELPERS =================
+        function showToast(msg, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const colors = type === 'error'
+                ? 'bg-rose-600 text-white'
+                : type === 'info' ? 'bg-blue-600 text-white' : 'bg-emerald-600 text-white';
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-2 fade-in ${colors}`;
+            el.innerHTML = `<span>${msg}</span>`;
+            container.appendChild(el);
+            setTimeout(() => { el.remove(); }, 3500);
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                state.theme = 'light';
+            } else {
+                html.classList.add('dark');
+                state.theme = 'dark';
+            }
+            saveState();
+            renderCharts();
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) btn.classList.add('tab-active');
+                else btn.classList.remove('tab-active');
+            });
+
+            if (tabId === 'dashboard') {
+                updateDashboardKPIs();
+                renderDashboardWidgets();
+            }
+            if (tabId === 'workouts') {
+                renderWorkouts();
+                renderWeeklyPlan();
+                renderMarathonRoadmap();
+            }
+            if (tabId === 'weight') {
+                renderWeights();
+                renderCharts();
+            }
+            if (tabId === 'nutrition') {
+                renderNutrition();
+                renderMealPrepAndShoppingList();
+                renderCharts();
+            }
+            lucide.createIcons();
+        }
+
+        // ================= COUNTDOWN & KPIS =================
+        function updateCountdown() {
+            const now = new Date();
+            const diffMs = MARATHON_DATE - now;
+            const days = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+            const weeks = Math.max(0, Math.floor(days / 7));
+            document.getElementById('cd-days').textContent = days;
+            document.getElementById('cd-weeks').textContent = weeks;
+        }
+
+        function getLatestWeight() {
+            if (!state.weights.length) return { weight: 88.0, fat: 22.0 };
+            const sorted = [...state.weights].sort((a, b) => new Date(b.date) - new Date(a.date));
+            return sorted[0];
+        }
+
+        function updateDashboardKPIs() {
+            // Les 4 encarts KPI ont été retirés du tableau de bord pour une vue plus épurée.
+        }
+
+        // ================= DASHBOARD NEW WIDGETS =================
+        function onDashboardDayChange(dayIdx) {
+            state.selectedDayIndex = parseInt(dayIdx);
+            const plan = WEEKLY_PLAN[state.selectedDayIndex];
+            state.dayType = plan.dayType;
+            saveState();
+            renderDashboardWidgets();
+            renderCharts();
+            renderNutrition();
+        }
+
+        function toggleTodayWorkoutDone() {
+            const key = `${getTodayKey()}_d${state.selectedDayIndex}`;
+            state.completedPlanDays[key] = !state.completedPlanDays[key];
+            saveState();
+            renderDashboardWidgets();
+            showToast(state.completedPlanDays[key] ? 'Bravo ! Entraînement marqué comme fait.' : 'Entraînement remis en attente.');
+        }
+
+        function toggleDailyMealChecked(mealKey) {
+            const today = getTodayKey();
+            if (!state.checkedPlanMeals[today]) state.checkedPlanMeals[today] = {};
+            const isNowChecked = !state.checkedPlanMeals[today][mealKey];
+            state.checkedPlanMeals[today][mealKey] = isNowChecked;
+
+            const dayIdx = (typeof state.selectedDayIndex === 'number') ? state.selectedDayIndex : new Date().getDay();
+            const plan = WEEKLY_PLAN[dayIdx];
+            const mealPlan = getDailyMealPlan(plan.dayType);
+            const m = mealPlan[mealKey];
+            const syncId = `plan_${today}_${mealKey}`;
+
+            if (isNowChecked && m) {
+                if (!state.meals.some(item => item.syncId === syncId)) {
+                    const summary = m.items.map(i => `${i.qty}${i.unit} ${i.name}`).join(', ');
+                    state.meals.push({
+                        id: Date.now(),
+                        syncId,
+                        mealKey,
+                        name: `${m.label} (${summary})`,
+                        cal: m.cal,
+                        pro: m.pro,
+                        carb: m.carb,
+                        fat: m.fat
+                    });
+                }
+            } else {
+                state.meals = state.meals.filter(item => item.syncId !== syncId);
+            }
+
+            saveState();
+            renderDashboardMeals();
+            renderNutrition();
+        }
+
+        function renderDashboardWidgets() {
+            const dayIdx = (typeof state.selectedDayIndex === 'number') ? state.selectedDayIndex : new Date().getDay();
+            const plan = WEEKLY_PLAN[dayIdx];
+            const selector = document.getElementById('dash-day-selector');
+            if (selector) selector.value = String(dayIdx);
+
+            document.getElementById('dash-workout-day-badge').textContent = plan.dayName;
+            document.getElementById('dash-workout-subtitle').textContent = `${plan.title} • ${plan.duration}`;
+
+            const iconWrap = document.getElementById('dash-workout-icon');
+            if (plan.type === 'gym') {
+                iconWrap.className = 'p-2.5 rounded-xl bg-amber-500/10 text-amber-500';
+                iconWrap.innerHTML = `<i data-lucide="dumbbell" class="w-5 h-5"></i>`;
+            } else if (plan.type === 'rest') {
+                iconWrap.className = 'p-2.5 rounded-xl bg-slate-500/10 text-slate-400';
+                iconWrap.innerHTML = `<i data-lucide="heart-pulse" class="w-5 h-5"></i>`;
+            } else {
+                iconWrap.className = 'p-2.5 rounded-xl bg-emerald-500/10 text-emerald-500';
+                iconWrap.innerHTML = `<i data-lucide="footprints" class="w-5 h-5"></i>`;
+            }
+
+            document.getElementById('dash-workout-details').innerHTML = `
+                <div class="flex flex-wrap items-center gap-2 text-xs">
+                    <span class="px-2.5 py-0.5 rounded-full font-semibold border ${plan.tagColor}">${plan.tag}</span>
+                    <span class="font-semibold text-blue-500">Cible : ${plan.target}</span>
+                </div>
+                <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${plan.details}</p>
+            `;
+
+            const doneKey = `${getTodayKey()}_d${dayIdx}`;
+            const isDone = !!state.completedPlanDays[doneKey];
+            const btn = document.getElementById('dash-workout-toggle-btn');
+            if (isDone) {
+                btn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 bg-emerald-600 text-white shadow-lg shadow-emerald-600/20';
+                btn.innerHTML = `<i data-lucide="check-circle-2" class="w-4 h-4"></i> Séance effectuée !`;
+            } else {
+                btn.className = 'px-4 py-2.5 rounded-xl text-sm font-semibold flex items-center gap-2 bg-slate-100 dark:bg-slate-800 hover:bg-emerald-600 hover:text-white transition-all';
+                btn.innerHTML = `<i data-lucide="circle" class="w-4 h-4"></i> Marquer comme fait`;
+            }
+
+            const latest = getLatestWeight();
+            document.getElementById('dash-wt-last-info').innerHTML = `
+                <span>Dernière : <strong>${latest.weight.toFixed(1)} kg</strong> ${latest.fat ? `(${latest.fat.toFixed(1)}% MG)` : ''}</span>
+                <span>${latest.date || ''}</span>
+            `;
+
+            // Shrink weight card once today's weight is logged
+            const todayStr = getTodayKey();
+            const todayEntry = [...state.weights].reverse().find(w => w.date === todayStr);
+            const wtFormWrap = document.getElementById('dash-weight-form-wrapper');
+            const wtCompact = document.getElementById('dash-weight-compact');
+            const wtCard = document.getElementById('dash-weight-card');
+            const wtLastInfo = document.getElementById('dash-wt-last-info');
+            const topGrid = document.getElementById('dash-top-grid');
+            const workoutCard = document.getElementById('dash-workout-card');
+
+            if (todayEntry) {
+                wtFormWrap.classList.add('hidden');
+                wtLastInfo.classList.add('hidden');
+                wtCompact.classList.remove('hidden');
+                wtCompact.classList.add('flex');
+                wtCard.classList.add('p-4', 'self-start');
+                wtCard.classList.remove('p-5');
+                document.getElementById('dash-wt-compact-values').innerHTML =
+                    `${todayEntry.weight.toFixed(1)} kg ${todayEntry.fat ? `<span class="text-sm font-semibold text-slate-500 dark:text-slate-400">• ${todayEntry.fat.toFixed(1)}% MG</span>` : ''}`;
+                if (topGrid && workoutCard) {
+                    topGrid.classList.remove('lg:grid-cols-3');
+                    topGrid.classList.add('lg:grid-cols-4');
+                    workoutCard.classList.remove('lg:col-span-2');
+                    workoutCard.classList.add('lg:col-span-3');
+                }
+            } else {
+                wtFormWrap.classList.remove('hidden');
+                wtLastInfo.classList.remove('hidden');
+                wtCompact.classList.add('hidden');
+                wtCompact.classList.remove('flex');
+                wtCard.classList.remove('p-4', 'self-start');
+                wtCard.classList.add('p-5');
+                if (topGrid && workoutCard) {
+                    topGrid.classList.add('lg:grid-cols-3');
+                    topGrid.classList.remove('lg:grid-cols-4');
+                    workoutCard.classList.add('lg:col-span-2');
+                    workoutCard.classList.remove('lg:col-span-3');
+                }
+            }
+
+            renderDashboardMeals();
+            lucide.createIcons();
+        }
+
+        // ================= SOMMEIL (OBJECTIF 8H) =================
+        function formatHoursToHM(hours) {
+            const totalMin = Math.round((Number(hours) || 0) * 60);
+            const h = Math.floor(totalMin / 60);
+            const m = totalMin % 60;
+            return `${h}h${String(m).padStart(2, '0')}`;
+        }
+
+        function setSleepHours(val) {
+            if (!state.sleepLogs) state.sleepLogs = {};
+            const parsed = Math.max(0, Math.min(16, parseFloat(val) || 0));
+            state.sleepLogs[getTodayKey()] = parsed;
+            saveState();
+            renderSleepTracker();
+        }
+
+        function adjustSleep(delta) {
+            if (!state.sleepLogs) state.sleepLogs = {};
+            const today = getTodayKey();
+            const current = (typeof state.sleepLogs[today] === 'number') ? state.sleepLogs[today] : 7.5;
+            const next = Math.max(0, Math.min(16, Math.round((current + delta) * 2) / 2));
+            state.sleepLogs[today] = next;
+            saveState();
+            renderSleepTracker();
+        }
+
+        function renderSleepTracker() {
+            const today = getTodayKey();
+            const hours = (state.sleepLogs && typeof state.sleepLogs[today] === 'number') ? state.sleepLogs[today] : 0;
+            const target = 8;
+            const pct = Math.min(100, Math.round((hours / target) * 100));
+
+            const input = document.getElementById('dash-sleep-input');
+            const valLabel = document.getElementById('dash-sleep-value-label');
+            const pctLabel = document.getElementById('dash-sleep-pct-label');
+            const bar = document.getElementById('dash-sleep-bar');
+            const status = document.getElementById('dash-sleep-status');
+            const badge = document.getElementById('dash-sleep-badge');
+
+            if (input) input.value = hours || '';
+            if (valLabel) valLabel.textContent = `${formatHoursToHM(hours)} / 8h00`;
+            if (pctLabel) pctLabel.textContent = `${pct}%`;
+            if (bar) {
+                bar.style.width = `${pct}%`;
+                bar.className = `h-full transition-all duration-300 ${hours >= target ? 'bg-emerald-500' : (hours >= 7 ? 'bg-indigo-500' : 'bg-amber-500')}`;
+            }
+            if (badge) {
+                badge.className = `text-[11px] font-semibold px-2 py-0.5 rounded-full ${hours >= target ? 'bg-emerald-500/10 text-emerald-500' : 'bg-indigo-500/10 text-indigo-400'}`;
+                badge.textContent = hours >= target ? 'Objectif atteint !' : 'Objectif : 8h00';
+            }
+            if (status) {
+                if (hours === 0) status.textContent = 'Saisissez votre durée de sommeil pour optimiser votre récupération.';
+                else if (hours >= target) status.textContent = 'Excellente récupération pour votre préparation marathon 3h15 !';
+                else if (hours >= 7) status.textContent = `Bonne nuit. Il manque ${formatHoursToHM(target - hours)} pour l'objectif de 8h.`;
+                else status.textContent = 'Nuit courte : privilégiez la récupération et le calme aujourd\'hui.';
+            }
+        }
+
+        // ================= SOUS-ONGLETS ENTRAINEMENTS & ABDOS 15 MIN =================
+        function switchWorkoutSubtab(subtab) {
+            const journalEl = document.getElementById('workout-subtab-journal');
+            const guideEl = document.getElementById('workout-subtab-guide');
+            const btnJournal = document.getElementById('w-subtab-btn-journal');
+            const btnGuide = document.getElementById('w-subtab-btn-guide');
+            if (!journalEl || !guideEl || !btnJournal || !btnGuide) return;
+
+            const activeCls = 'px-4 py-2 rounded-xl text-sm font-semibold bg-emerald-600 text-white transition-all flex items-center gap-2';
+            const inactiveCls = 'px-4 py-2 rounded-xl text-sm font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 hover:border-amber-500/40 transition-all flex items-center gap-2';
+
+            if (subtab === 'guide') {
+                journalEl.classList.add('hidden');
+                guideEl.classList.remove('hidden');
+                btnJournal.className = inactiveCls;
+                btnGuide.className = activeCls;
+            } else {
+                guideEl.classList.add('hidden');
+                journalEl.classList.remove('hidden');
+                btnJournal.className = activeCls;
+                btnGuide.className = inactiveCls;
+            }
+            lucide.createIcons();
+        }
+
+        function logQuickAbsWorkout() {
+            state.workouts.push({
+                id: Date.now(),
+                date: getTodayKey(),
+                type: 'Puissance',
+                distance: 0,
+                duration: 15,
+                metric: 'Séance Abdos & Gainage (3 tours)',
+                notes: 'Planche frontale, gainage latéral D/G, dead bug, relevés de genoux, mountain climbers.'
+            });
+            saveState();
+            renderWorkouts();
+            renderWeeklyPlan();
+            showToast('Séance Abdos 15 min ajoutée au journal !');
+        }
+
+        function renderDashboardMeals() {
+            const dayIdx = (typeof state.selectedDayIndex === 'number') ? state.selectedDayIndex : new Date().getDay();
+            const plan = WEEKLY_PLAN[dayIdx];
+            const mealPlan = getDailyMealPlan(plan.dayType);
+            const checked = state.checkedPlanMeals[getTodayKey()] || {};
+
+            document.getElementById('dash-meals-subtitle').textContent =
+                `Adapté pour : ${plan.dayName} (${plan.tag}) — ${plan.dayType === 'long' ? 'Recharge glucidique' : plan.dayType === 'rest' ? 'Journée de repos (glucides modérés, protéines élevées)' : 'Maintien musculaire & déficit doux'}`;
+
+            let totalCal = 0, totalPro = 0, totalCarb = 0, totalFat = 0;
+            let eatenCal = 0, eatenPro = 0, eatenCarb = 0, eatenFat = 0;
+
+            const keys = ['breakfast', 'lunch', 'snack', 'dinner'];
+            keys.forEach(k => {
+                const m = mealPlan[k];
+                totalCal += m.cal; totalPro += m.pro; totalCarb += m.carb; totalFat += m.fat;
+                if (checked[k]) {
+                    eatenCal += m.cal; eatenPro += m.pro; eatenCarb += m.carb; eatenFat += m.fat;
+                }
+            });
+
+            const barItems = [
+                { label: 'Calories', val: eatenCal, max: totalCal, unit: 'kcal', color: 'bg-violet-500' },
+                { label: 'Protéines', val: eatenPro, max: totalPro, unit: 'g', color: 'bg-emerald-500' },
+                { label: 'Glucides', val: eatenCarb, max: totalCarb, unit: 'g', color: 'bg-blue-500' },
+                { label: 'Lipides', val: eatenFat, max: totalFat, unit: 'g', color: 'bg-amber-500' }
+            ];
+
+            document.getElementById('dash-meals-progress').innerHTML = barItems.map(it => {
+                const pct = Math.min(100, Math.round((it.val / it.max) * 100));
+                return `
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                        <div class="flex justify-between text-xs mb-1.5">
+                            <span class="text-slate-500">${it.label}</span>
+                            <span class="font-bold">${it.val}/${it.max} ${it.unit}</span>
+                        </div>
+                        <div class="w-full h-2 bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
+                            <div class="h-full ${it.color} transition-all duration-300" style="width:${pct}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            document.getElementById('dash-meals-grid').innerHTML = keys.map(k => {
+                const m = mealPlan[k];
+                const isDone = !!checked[k];
+                return `
+                    <label class="cursor-pointer p-4 rounded-xl border transition-all flex flex-col justify-between gap-3 ${isDone ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700'}">
+                        <div>
+                            <div class="flex items-start justify-between gap-2 mb-2">
+                                <span class="font-bold text-sm">${m.label}</span>
+                                <input type="checkbox" ${isDone ? 'checked' : ''} onchange="toggleDailyMealChecked('${k}')" class="w-4 h-4 accent-emerald-500 rounded cursor-pointer mt-0.5">
+                            </div>
+                            <ul class="space-y-1 text-xs text-slate-600 dark:text-slate-300">
+                                ${m.items.map(it => `<li class="flex justify-between gap-2"><span>${it.name}</span><strong class="text-slate-900 dark:text-white shrink-0">${it.qty} ${it.unit}</strong></li>`).join('')}
+                            </ul>
+                        </div>
+                        <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-medium text-slate-500 flex justify-between">
+                            <span>${m.cal} kcal</span>
+                            <span>P:${m.pro} G:${m.carb} L:${m.fat}</span>
+                        </div>
+                    </label>
+                `;
+            }).join('');
+        }
+
+        document.getElementById('dash-weight-form').addEventListener('submit', e => {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('dash-wt-value').value);
+            const fatVal = parseFloat(document.getElementById('dash-wt-fat').value) || null;
+            if (!val) return;
+            state.weights.push({
+                id: Date.now(),
+                date: getTodayKey(),
+                weight: val,
+                fat: fatVal
+            });
+            saveState();
+            renderWeights();
+            updateDashboardKPIs();
+            renderDashboardWidgets();
+            renderCharts();
+            e.target.reset();
+            showToast('Pesée du jour enregistrée ! Graphique mis à jour.');
+        });
+
+        // ================= MEAL PREP 7 JOURS & LISTE DE COURSES =================
+        function renderMealPrepAndShoppingList() {
+            const prepEl = document.getElementById('meal-prep-7days');
+            const shopEl = document.getElementById('shopping-list-7days');
+            if (!prepEl || !shopEl) return;
+
+            const order = [1, 2, 3, 4, 5, 6, 0]; // Lundi -> Dimanche
+            const aggregated = {};
+
+            prepEl.innerHTML = order.map(dIdx => {
+                const plan = WEEKLY_PLAN[dIdx];
+                const mp = getDailyMealPlan(plan.dayType);
+                ['breakfast', 'lunch', 'snack', 'dinner'].forEach(k => {
+                    mp[k].items.forEach(it => {
+                        const key = `${it.name}__${it.unit}`;
+                        aggregated[key] = (aggregated[key] || { name: it.name, qty: 0, unit: it.unit });
+                        aggregated[key].qty += it.qty;
+                    });
+                });
+                const totalCal = mp.breakfast.cal + mp.lunch.cal + mp.snack.cal + mp.dinner.cal;
+                return `
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold text-sm">${plan.dayName}</span>
+                            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${plan.tagColor}">${plan.tag}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 font-medium">Total estimé : ${totalCal} kcal</div>
+                        <div class="space-y-1.5 text-xs">
+                            <div><span class="font-semibold text-emerald-500">Matin :</span> ${mp.breakfast.items.map(i => `${i.qty}${i.unit} ${i.name}`).join(', ')}</div>
+                            <div><span class="font-semibold text-blue-500">Midi :</span> ${mp.lunch.items.map(i => `${i.qty}${i.unit} ${i.name}`).join(', ')}</div>
+                            <div><span class="font-semibold text-amber-500">Collation :</span> ${mp.snack.items.map(i => `${i.qty}${i.unit} ${i.name}`).join(', ')}</div>
+                            <div><span class="font-semibold text-violet-500">Soir :</span> ${mp.dinner.items.map(i => `${i.qty}${i.unit} ${i.name}`).join(', ')}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const shopItems = Object.values(aggregated).sort((a, b) => a.name.localeCompare(b.name));
+            shopEl.innerHTML = shopItems.map(it => `
+                <li class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                    <span class="text-xs sm:text-sm font-medium">${it.name}</span>
+                    <span class="text-xs font-bold px-2 py-1 rounded-lg bg-blue-500/10 text-blue-500">${it.qty} ${it.unit}</span>
+                </li>
+            `).join('');
+        }
+
+        function copyShoppingList() {
+            const items = Array.from(document.querySelectorAll('#shopping-list-7days li')).map(li => {
+                const spans = li.querySelectorAll('span');
+                return `- ${spans[0].textContent} : ${spans[1].textContent}`;
+            }).join('\n');
+            const ta = document.createElement('textarea');
+            ta.value = `Liste de courses HybridTrack (7 jours) :\n${items}`;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('Liste de courses copiée dans le presse-papiers !');
+        }
+
+        // ================= CHARTS =================
+        function renderCharts() {
+            const isDark = document.documentElement.classList.contains('dark');
+            const textColor = isDark ? '#94a3b8' : '#475569';
+            const gridColor = isDark ? 'rgba(148,163,184,0.1)' : 'rgba(15,23,42,0.08)';
+
+            // Weight Chart
+            const wCanvas = document.getElementById('weightChart');
+            if (wCanvas) {
+                if (weightChartInstance) weightChartInstance.destroy();
+                const sortedWeights = [...state.weights].sort((a, b) => new Date(a.date) - new Date(b.date));
+                const labels = sortedWeights.map(w => w.date.slice(5));
+                const data = sortedWeights.map(w => w.weight);
+                const targetLine = sortedWeights.map(() => TARGET_WEIGHT);
+
+                weightChartInstance = new Chart(wCanvas, {
+                    type: 'line',
+                    data: {
+                        labels,
+                        datasets: [
+                            {
+                                label: 'Poids (kg)',
+                                data,
+                                borderColor: '#10b981',
+                                backgroundColor: 'rgba(16, 185, 129, 0.12)',
+                                borderWidth: 3,
+                                fill: true,
+                                tension: 0.35,
+                                pointRadius: 4
+                            },
+                            {
+                                label: 'Cible (84.5 kg)',
+                                data: targetLine,
+                                borderColor: '#3b82f6',
+                                borderDash: [6, 6],
+                                borderWidth: 2,
+                                pointRadius: 0
+                            }
+                        ]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { labels: { color: textColor, font: { size: 12 } } } },
+                        scales: {
+                            x: { ticks: { color: textColor }, grid: { color: gridColor } },
+                            y: { ticks: { color: textColor }, grid: { color: gridColor }, suggestedMin: 83.5, suggestedMax: 89.5 }
+                        }
+                    }
+                });
+            }
+
+            // Macros Chart
+            const mCanvas = document.getElementById('macrosChart');
+            if (mCanvas) {
+                if (macrosChartInstance) macrosChartInstance.destroy();
+                const targets = getNutritionTargets();
+                macrosChartInstance = new Chart(mCanvas, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Protéines (g)', 'Glucides (g)', 'Lipides (g)'],
+                        datasets: [{
+                            data: [targets.pro * 4, targets.carb * 4, targets.fat * 9],
+                            backgroundColor: ['#10b981', '#3b82f6', '#f59e0b'],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        responsive: true,
+                        maintainAspectRatio: false,
+                        cutout: '70%',
+                        plugins: { legend: { display: false } }
+                    }
+                });
+                document.getElementById('macros-summary-legend').innerHTML = `
+                    <div class="p-2 rounded-lg bg-emerald-500/10"><div class="font-bold text-emerald-500">${targets.pro}g</div><div class="text-slate-500">Protéines</div></div>
+                    <div class="p-2 rounded-lg bg-blue-500/10"><div class="font-bold text-blue-500">${targets.carb}g</div><div class="text-slate-500">Glucides</div></div>
+                    <div class="p-2 rounded-lg bg-amber-500/10"><div class="font-bold text-amber-500">${targets.fat}g</div><div class="text-slate-500">Lipides</div></div>
+                `;
+            }
+        }
+
+        // ================= WORKOUTS =================
+        function renderWorkouts() {
+            const list = document.getElementById('workouts-list');
+            const filter = document.getElementById('w-filter').value;
+            const sorted = [...state.workouts].sort((a, b) => new Date(b.date) - new Date(a.date));
+            const filtered = sorted.filter(w => {
+                const isGym = w.type.includes('Muscu') || w.type.includes('Puissance');
+                if (filter === 'run') return !isGym;
+                if (filter === 'gym') return isGym;
+                return true;
+            });
+
+            if (!filtered.length) {
+                list.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">Aucune séance enregistrée pour ce filtre.</div>`;
+                return;
+            }
+
+            const dayNames = ['Dimanche', 'Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi'];
+
+            list.innerHTML = filtered.map(w => {
+                const isGym = w.type.includes('Muscu') || w.type.includes('Puissance');
+                const badgeColor = isGym
+                    ? 'bg-amber-500/10 text-amber-500 border-amber-500/20'
+                    : 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20';
+                const parsedDate = new Date(w.date + 'T12:00:00');
+                const dayLabel = isNaN(parsedDate.getTime()) ? '' : `${dayNames[parsedDate.getDay()]} `;
+                return `
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-start justify-between gap-4">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeColor}">${w.type}</span>
+                                <span class="text-xs text-slate-500">${dayLabel}${w.date}</span>
+                            </div>
+                            <div class="text-sm font-semibold">
+                                ${w.distance > 0 ? `${w.distance} km • ` : ''}${w.duration} min ${w.metric ? `• <span class="text-blue-500">${w.metric}</span>` : ''}
+                            </div>
+                            ${w.notes ? `<p class="text-xs text-slate-500 dark:text-slate-400">${w.notes}</p>` : ''}
+                        </div>
+                        <button onclick="deleteWorkout(${w.id})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Supprimer">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+            lucide.createIcons();
+        }
+
+        function deleteWorkout(id) {
+            state.workouts = state.workouts.filter(w => w.id !== id);
+            saveState();
+            renderWorkouts();
+            renderWeeklyPlan();
+            updateDashboardKPIs();
+            showToast('Séance supprimée', 'info');
+        }
+
+        function changePlanWeek(delta) {
+            if (delta === 0) planWeekOffset = 0;
+            else planWeekOffset += delta;
+            renderWeeklyPlan();
+            renderMarathonRoadmap();
+        }
+
+        function jumpToPlanWeek(offset) {
+            planWeekOffset = offset;
+            renderWeeklyPlan();
+            renderMarathonRoadmap();
+            document.getElementById('weekly-plan-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        function renderMarathonRoadmap() {
+            const grid = document.getElementById('marathon-roadmap-grid');
+            if (!grid) return;
+
+            grid.innerHTML = MARATHON_ROADMAP.map(w => {
+                const isSelected = w.offset === planWeekOffset;
+                const isCurrent = w.offset === 0;
+                const borderCls = isSelected
+                    ? 'border-blue-500 bg-blue-500/10 ring-1 ring-blue-500/30'
+                    : (isCurrent ? 'border-emerald-500/40 bg-emerald-500/5' : 'border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 hover:border-slate-300 dark:hover:border-slate-700');
+
+                return `
+                    <button type="button" onclick="jumpToPlanWeek(${w.offset})" class="text-left p-3.5 rounded-xl border transition-all flex flex-col gap-2 ${borderCls}">
+                        <div class="flex items-center justify-between gap-2 w-full">
+                            <span class="font-bold text-sm">${w.week} <span class="font-normal text-xs text-slate-500">${w.dates}</span></span>
+                            <span class="text-[10px] font-bold px-2 py-0.5 rounded-full border ${w.phaseCls}">${w.phase}</span>
+                        </div>
+                        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                            <span>Vol. cible : <strong class="text-blue-500">${w.vol}</strong></span>
+                            <span class="text-emerald-500">${w.longRun}</span>
+                        </div>
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400">
+                            Séance clé : <span class="text-slate-700 dark:text-slate-200 font-medium">${w.key}</span>
+                        </div>
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function getMondayOfWeek(date) {
+            const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+            const day = d.getDay();
+            const diff = day === 0 ? -6 : 1 - day;
+            d.setDate(d.getDate() + diff);
+            return d;
+        }
+
+        function formatISODate(d) {
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}-${m}-${day}`;
+        }
+
+        function formatShortDate(d) {
+            return `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}`;
+        }
+
+        function renderWeeklyPlan() {
+            const grid = document.getElementById('weekly-plan-grid');
+            const titleEl = document.getElementById('weekly-plan-title');
+            const rangeEl = document.getElementById('weekly-plan-range');
+            if (!grid || !titleEl || !rangeEl) return;
+
+            const today = new Date();
+            const todayISO = formatISODate(today);
+            const monday = getMondayOfWeek(today);
+            monday.setDate(monday.getDate() + planWeekOffset * 7);
+
+            const sunday = new Date(monday);
+            sunday.setDate(monday.getDate() + 6);
+
+            const weekData = MARATHON_ROADMAP.find(w => w.offset === planWeekOffset);
+            if (weekData) {
+                titleEl.textContent = `Plan ${weekData.week} — ${weekData.phase} (${weekData.vol})`;
+                rangeEl.textContent = `Du ${formatShortDate(monday)} au ${formatShortDate(sunday)} • Séance clé : ${weekData.key} • Sortie longue : ${weekData.longRun}`;
+            } else {
+                if (planWeekOffset === 0) titleEl.textContent = 'Plan de la semaine en cours';
+                else if (planWeekOffset > 0) titleEl.textContent = `Plan — Semaine +${planWeekOffset}`;
+                else titleEl.textContent = `Plan — Semaine ${planWeekOffset}`;
+                rangeEl.textContent = `Du ${formatShortDate(monday)} au ${formatShortDate(sunday)} • Navigation entre les semaines de préparation`;
+            }
+
+            const order = [1, 2, 3, 4, 5, 6, 0]; // Lundi -> Dimanche
+            grid.innerHTML = order.map((dayIdx, i) => {
+                const d = new Date(monday);
+                d.setDate(monday.getDate() + i);
+                const iso = formatISODate(d);
+                const isToday = iso === todayISO;
+                const basePlan = WEEKLY_PLAN[dayIdx];
+                const dayPlan = getDetailedDayPlan(weekData, dayIdx, basePlan);
+                const dayWorkouts = state.workouts.filter(w => w.date === iso);
+                const isCompleted = dayWorkouts.length > 0 || !!state.completedPlanDays[`${iso}_d${dayIdx}`];
+
+                let cardCls = 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800';
+                let statusBadge = '';
+                if (isCompleted) {
+                    cardCls = 'bg-emerald-500/10 border-emerald-500/30';
+                    statusBadge = '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-500">Validé</span>';
+                } else if (isToday) {
+                    cardCls = 'bg-blue-500/10 border-blue-500/40 ring-1 ring-blue-500/30';
+                    statusBadge = '<span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-500/20 text-blue-500">Aujourd\'hui</span>';
+                } else if (dayIdx === 0) {
+                    cardCls = 'bg-violet-500/10 border-violet-500/30';
+                }
+
+                const spanCls = dayIdx === 0 ? 'sm:col-span-2' : '';
+                const detailText = dayWorkouts.length > 0
+                    ? dayWorkouts.map(w => `<strong>${w.type}</strong>${w.distance > 0 ? ` (${w.distance} km)` : ''} • ${w.duration} min${w.metric ? ` — ${w.metric}` : ''}`).join('<br>')
+                    : dayPlan.details;
+                const headingText = dayWorkouts.length > 0 ? dayWorkouts[0].type : dayPlan.title;
+                const titleColor = isCompleted ? 'text-emerald-500' : (isToday ? 'text-blue-500' : (dayIdx === 0 ? 'text-violet-400' : (dayPlan.type === 'rest' ? 'text-slate-400' : 'text-emerald-500')));
+
+                return `
+                    <div class="p-3 rounded-xl border ${cardCls} ${spanCls} flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="font-bold ${titleColor}">${basePlan.dayName} <span class="font-normal text-slate-500">${formatShortDate(d)}</span></span>
+                            ${statusBadge}
+                        </div>
+                        <div class="font-semibold">${headingText}</div>
+                        <div class="text-slate-500 dark:text-slate-300 leading-relaxed">${detailText}</div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        function getDetailedDayPlan(weekData, dayIdx, basePlan) {
+            if (!weekData || weekData.offset === 0) {
+                return basePlan;
+            }
+            const isTaper = weekData.offset >= 13;
+            const isRaceWeek = weekData.offset === 15;
+
+            if (isRaceWeek) {
+                const raceWeekPlans = {
+                    1: { title: 'Repos complet', details: 'Récupération maximale, hydratation & mobilité douce.', type: 'rest' },
+                    2: { title: 'Footing d\'éveil', details: `${weekData.key} — Aisances, zéro fatigue.`, type: 'run' },
+                    3: { title: 'Renfo léger / Gainage', details: '15 min gainage + étirements légers (pas de charges lourdes).', type: 'gym' },
+                    4: { title: 'Repos & Recharge', details: 'Augmentation des glucides, sommeil prioritaire.', type: 'rest' },
+                    5: { title: 'Activation douce', details: '20 min EF très cool + 3 lignes droites souples.', type: 'run' },
+                    6: { title: 'Veille de course', details: 'Marche légère, dossard, pâtes / riz & hydratation.', type: 'rest' },
+                    0: { title: weekData.longRun, details: 'Objectif 3h15 • Allure cible 4:37/km régulière. Bon marathon !', type: 'run' }
+                };
+                return raceWeekPlans[dayIdx] || basePlan;
+            }
+
+            switch (dayIdx) {
+                case 1:
+                    return {
+                        title: isTaper ? 'Muscu Haut A (Allégée)' : 'Musculation Haut A',
+                        details: isTaper
+                            ? 'Séance de maintien 35 min : charges modérées, 2-3 séries loin de l\'échec.'
+                            : 'Développé couché 4x6-8 • Tractions lestées 4x8 • Développé militaire 3x10 • Rowing 4x8.',
+                        type: 'gym'
+                    };
+                case 2:
+                    return {
+                        title: 'Séance Clé Course',
+                        details: `${weekData.key} (avec 15 min d'échauffement + 10 min retour au calme).`,
+                        type: 'run'
+                    };
+                case 3:
+                    return {
+                        title: isTaper ? 'Footing EF court' : 'Footing EF + Street workout léger',
+                        details: isTaper
+                            ? '30-35 min en endurance fondamentale (5:20-5:35/km).'
+                            : '40-45 min en endurance fondamentale (5:20-5:35/km) + gainage / pompes légères.',
+                        type: 'run'
+                    };
+                case 4:
+                    return { title: 'Journée de repos', details: 'Récupération, hydratation, marche légère & mobilité.', type: 'rest' };
+                case 5:
+                    return {
+                        title: isTaper ? 'Muscu Haut B (Maintien)' : 'Musculation Haut B & Puissance',
+                        details: isTaper
+                            ? '30 min légères : tirage, pompes contrôlées & gainage.'
+                            : 'Développé incliné 4x8 • Tirage vertical 4x10 • Pompes explosives 3x8 • Élévations latérales 3x15.',
+                        type: 'gym'
+                    };
+                case 6:
+                    return { title: 'Repos actif', details: 'Marche légère, étirements hanches/mollets & recharge glucidique.', type: 'rest' };
+                case 0:
+                    return {
+                        title: `Sortie Longue : ${weekData.longRun}`,
+                        details: `Base en endurance fondamentale (5:20-5:35/km) avec la portion prévue à allure marathon (4:37/km).`,
+                        type: 'run'
+                    };
+                default:
+                    return basePlan;
+            }
+        }
+
+        // ================= WEIGHT =================
+        function renderWeights() {
+            const tbody = document.getElementById('weight-table-body');
+            if (!tbody) return;
+            const sorted = [...state.weights].sort((a, b) => new Date(b.date) - new Date(a.date));
+
+            if (!sorted.length) {
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-slate-500 text-xs">Aucune pesée enregistrée.</td></tr>`;
+            } else {
+                tbody.innerHTML = sorted.map(w => {
+                    const lean = w.fat ? (w.weight * (1 - w.fat / 100)).toFixed(1) + ' kg' : '—';
+                    return `
+                        <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors">
+                            <td class="py-3 px-2 font-medium">${w.date}</td>
+                            <td class="py-3 px-2 font-bold text-blue-500">${w.weight.toFixed(1)} kg</td>
+                            <td class="py-3 px-2">${w.fat ? w.fat.toFixed(1) + ' %' : '—'}</td>
+                            <td class="py-3 px-2 text-slate-500">${lean}</td>
+                            <td class="py-3 px-2 text-right">
+                                <button onclick="deleteWeight(${w.id})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Supprimer">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            const latest = getLatestWeight();
+            const remaining = Math.max(0, latest.weight - TARGET_WEIGHT);
+            const weeksLeft = Math.max(1, Math.floor((MARATHON_DATE - new Date()) / (1000 * 60 * 60 * 24 * 7)));
+            const remEl = document.getElementById('wt-remaining');
+            const rateEl = document.getElementById('wt-weekly-rate');
+            const leanEl = document.getElementById('wt-lean-mass');
+            if (remEl) remEl.textContent = `${remaining.toFixed(1)} kg`;
+            if (rateEl) rateEl.textContent = `~${Math.round((remaining * 1000) / weeksLeft)} g / sem`;
+            if (leanEl) leanEl.textContent = `${(latest.weight * (1 - (latest.fat || 22) / 100)).toFixed(1)} kg`;
+
+            lucide.createIcons();
+        }
+
+        function deleteWeight(id) {
+            state.weights = state.weights.filter(w => w.id !== id);
+            saveState();
+            renderWeights();
+            renderDashboardWidgets();
+            renderCharts();
+            showToast('Pesée supprimée', 'info');
+        }
+
+        // ================= NUTRITION =================
+        function getNutritionTargets() {
+            if (state.dayType === 'long') return { cal: 2650, pro: 176, carb: 345, fat: 55 };
+            if (state.dayType === 'rest') return { cal: 2300, pro: 172, carb: 222, fat: 55 };
+            return { cal: 2450, pro: 175, carb: 263, fat: 55 };
+        }
+
+        function setDayType(type) {
+            state.dayType = type;
+            saveState();
+            renderNutrition();
+            renderCharts();
+        }
+
+        function renderNutrition() {
+            const btnRest = document.getElementById('btn-day-rest');
+            const btnNorm = document.getElementById('btn-day-normal');
+            const btnLong = document.getElementById('btn-day-long');
+            const activeCls = 'bg-emerald-600 text-white border-emerald-600';
+            const inactiveCls = 'bg-slate-50 dark:bg-slate-950 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800';
+            if (btnRest) btnRest.className = `px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${state.dayType === 'rest' ? activeCls : inactiveCls}`;
+            if (btnNorm) btnNorm.className = `px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${state.dayType === 'normal' ? activeCls : inactiveCls}`;
+            if (btnLong) btnLong.className = `px-3 py-2 rounded-xl text-xs font-semibold border transition-all ${state.dayType === 'long' ? activeCls : inactiveCls}`;
+
+            const targets = getNutritionTargets();
+            const totals = state.meals.reduce((acc, m) => {
+                acc.cal += Number(m.cal || 0);
+                acc.pro += Number(m.pro || 0);
+                acc.carb += Number(m.carb || 0);
+                acc.fat += Number(m.fat || 0);
+                return acc;
+            }, { cal: 0, pro: 0, carb: 0, fat: 0 });
+
+            const barsContainer = document.getElementById('nutrition-bars');
+            if (barsContainer) {
+                const items = [
+                    { label: 'Calories', val: totals.cal, max: targets.cal, unit: 'kcal', color: 'bg-violet-500' },
+                    { label: 'Protéines', val: totals.pro, max: targets.pro, unit: 'g', color: 'bg-emerald-500' },
+                    { label: 'Glucides', val: totals.carb, max: targets.carb, unit: 'g', color: 'bg-blue-500' },
+                    { label: 'Lipides', val: totals.fat, max: targets.fat, unit: 'g', color: 'bg-amber-500' }
+                ];
+                barsContainer.innerHTML = items.map(it => {
+                    const pct = Math.min(100, Math.round((it.val / it.max) * 100));
+                    return `
+                        <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 border border-slate-200 dark:border-slate-800 shadow-sm">
+                            <div class="flex justify-between text-xs mb-2">
+                                <span class="font-medium text-slate-500 dark:text-slate-400">${it.label}</span>
+                                <span class="font-bold">${it.val} / ${it.max} ${it.unit}</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full ${it.color} transition-all duration-300" style="width:${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const mealsList = document.getElementById('meals-list');
+            if (mealsList) {
+                if (!state.meals.length) {
+                    mealsList.innerHTML = `<div class="text-center py-8 text-sm text-slate-500">Aucun repas enregistré aujourd'hui.</div>`;
+                } else {
+                    mealsList.innerHTML = state.meals.map(m => `
+                        <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+                            <div>
+                                <div class="font-semibold text-sm">${m.name}</div>
+                                <div class="text-xs text-slate-500 mt-0.5">${m.cal} kcal • P: ${m.pro}g • G: ${m.carb}g • L: ${m.fat}g</div>
+                            </div>
+                            <button onclick="deleteMeal(${m.id})" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition-colors" title="Supprimer">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    `).join('');
+                }
+            }
+            lucide.createIcons();
+        }
+
+        function deleteMeal(id) {
+            const meal = state.meals.find(m => m.id === id);
+            state.meals = state.meals.filter(m => m.id !== id);
+            if (meal && meal.mealKey) {
+                const today = getTodayKey();
+                if (state.checkedPlanMeals[today]) state.checkedPlanMeals[today][meal.mealKey] = false;
+                renderDashboardMeals();
+            }
+            saveState();
+            renderNutrition();
+            showToast('Repas supprimé', 'info');
+        }
+
+        function resetTodayMeals() {
+            state.meals = [];
+            state.checkedPlanMeals[getTodayKey()] = {};
+            saveState();
+            renderNutrition();
+            renderDashboardMeals();
+            showToast('Journal nutritionnel réinitialisé', 'info');
+        }
+
+        // ================= COACH IA GEMINI (Modifie le plan & la nutrition) =================
+        function getTagForType(type, dayType) {
+            if (type === 'rest' || dayType === 'rest') return { tag: 'Journée de repos', tagColor: 'bg-slate-500/10 text-slate-400 border-slate-500/20' };
+            if (type === 'gym') return { tag: 'Jour Musculation', tagColor: 'bg-amber-500/10 text-amber-500 border-amber-500/20' };
+            if (dayType === 'long') return { tag: 'Sortie Longue', tagColor: 'bg-violet-500/10 text-violet-400 border-violet-500/20' };
+            return { tag: 'Course à pied', tagColor: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20' };
+        }
+
+        function applyCoachUpdates(updates) {
+            if (!Array.isArray(updates) || !updates.length) return 0;
+            if (!state.customPlanOverrides) state.customPlanOverrides = {};
+            let count = 0;
+            updates.forEach(u => {
+                const idx = parseInt(u.dayIndex);
+                if (isNaN(idx) || idx < 0 || idx > 6) return;
+                const tagInfo = getTagForType(u.type, u.dayType);
+                state.customPlanOverrides[idx] = {
+                    title: u.title || WEEKLY_PLAN[idx].title,
+                    details: u.details || WEEKLY_PLAN[idx].details,
+                    type: u.type || WEEKLY_PLAN[idx].type,
+                    dayType: u.dayType || WEEKLY_PLAN[idx].dayType,
+                    duration: u.duration || WEEKLY_PLAN[idx].duration,
+                    target: u.target || WEEKLY_PLAN[idx].target,
+                    tag: tagInfo.tag,
+                    tagColor: tagInfo.tagColor
+                };
+                if (idx === state.selectedDayIndex && u.dayType) {
+                    state.dayType = u.dayType;
+                }
+                count++;
+            });
+            if (count > 0) {
+                applyPlanOverrides();
+                saveState();
+                renderDashboardWidgets();
+                renderWeeklyPlan();
+                renderNutrition();
+                renderMealPrepAndShoppingList();
+                renderCharts();
+            }
+            return count;
+        }
+
+        function parseLocalCoachCommand(text) {
+            const lower = text.toLowerCase();
+            const dayMap = { lundi: 1, mardi: 2, mercredi: 3, jeudi: 4, vendredi: 5, samedi: 6, dimanche: 0 };
+            let targetIdx = null;
+            for (const [name, idx] of Object.entries(dayMap)) {
+                if (lower.includes(name)) { targetIdx = idx; break; }
+            }
+            if (targetIdx === null) return null;
+            const wantsRest = lower.includes('repos');
+            const wantsLong = lower.includes('longue') || lower.includes('recharge') || lower.includes('22 km') || lower.includes('24 km');
+            const wantsGym = lower.includes('muscu') || lower.includes('renfo') || lower.includes('haut');
+            const type = wantsRest ? 'rest' : (wantsGym ? 'gym' : 'run');
+            const dayType = wantsRest ? 'rest' : (wantsLong ? 'long' : 'normal');
+            const title = wantsRest ? 'Journée de repos (Modifiée IA)' : (wantsLong ? 'Sortie Longue (Modifiée IA)' : (wantsGym ? 'Musculation Haut (Modifiée IA)' : 'Course à pied (Modifiée IA)'));
+            return {
+                message: `J'ai mis à jour ${WEEKLY_PLAN[targetIdx].dayName} ainsi que la nutrition associée (${dayType === 'rest' ? '2300 kcal / repos' : dayType === 'long' ? '2650 kcal / recharge glucidique' : '2450 kcal / maintien'}).`,
+                updates: [{ dayIndex: targetIdx, title, details: text, type, dayType, duration: wantsRest ? 'Repos' : 'Adaptée', target: wantsLong ? 'Allure 4:37/km' : 'Adaptée IA' }]
+            };
+        }
+
+        async function askGeminiCoach(promptText) {
+            const box = document.getElementById('gemini-coach-response');
+            const input = document.getElementById('gemini-coach-input');
+            const btn = document.getElementById('gemini-coach-btn');
+            if (!box) return;
+            if (input) input.value = promptText;
+
+            box.classList.remove('hidden');
+            box.textContent = 'Analyse par le Coach IA Gemini en cours...';
+            if (btn) btn.disabled = true;
+
+            const latest = getLatestWeight();
+            const systemPrompt = `Tu es un coach sportif expert en marathon (objectif 3h15 / 4:37/km, Paris 4 avril 2027) et nutritionniste végétarien.
+Profil athlète : homme 30 ans, 1m79, poids actuel ${latest.weight.toFixed(1)} kg (cible 84-85 kg), régime végétarien (~175 g protéines/jour).
+Plan actuel (dayIndex: 1=Lundi, 2=Mardi, 3=Mercredi, 4=Jeudi, 5=Vendredi, 6=Samedi, 0=Dimanche) : ${JSON.stringify(WEEKLY_PLAN)}
+Si l'utilisateur demande de modifier un ou plusieurs jours d'entraînement ou la nutrition associée, remplis le tableau "updates". Sinon laisse "updates" vide et réponds simplement dans "message".`;
+
+            try {
+                const apiKey = "";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+                const payload = {
+                    contents: [{ parts: [{ text: promptText }] }],
+                    systemInstruction: { parts: [{ text: systemPrompt }] },
+                    generationConfig: {
+                        responseMimeType: "application/json",
+                        responseSchema: {
+                            type: "OBJECT",
+                            properties: {
+                                message: { type: "STRING" },
+                                updates: {
+                                    type: "ARRAY",
+                                    items: {
+                                        type: "OBJECT",
+                                        properties: {
+                                            dayIndex: { type: "INTEGER" },
+                                            title: { type: "STRING" },
+                                            details: { type: "STRING" },
+                                            type: { type: "STRING", enum: ["run", "gym", "rest"] },
+                                            dayType: { type: "STRING", enum: ["rest", "normal", "long"] },
+                                            duration: { type: "STRING" },
+                                            target: { type: "STRING" }
+                                        },
+                                        required: ["dayIndex", "title", "details", "type", "dayType"]
+                                    }
+                                }
+                            },
+                            required: ["message", "updates"]
+                        }
+                    }
+                };
+                const res = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await res.json();
+                const text = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+                if (!text) throw new Error('Réponse vide');
+                const parsed = JSON.parse(text);
+                const applied = applyCoachUpdates(parsed.updates);
+                box.textContent = parsed.message + (applied > 0 ? `\n\n✅ ${applied} jour(s) mis à jour dans le planning et la nutrition.` : '');
+                if (applied > 0) showToast('Programme & nutrition mis à jour par le Coach IA !');
+            } catch (err) {
+                const fallback = parseLocalCoachCommand(promptText);
+                if (fallback) {
+                    const applied = applyCoachUpdates(fallback.updates);
+                    box.textContent = `${fallback.message}\n\n✅ ${applied} jour(s) mis à jour (mode local).`;
+                    showToast('Programme & nutrition mis à jour (mode local) !');
+                } else {
+                    box.textContent = `Profil analysé : Marathon de Paris 3h15 (4:37/km) • Dernier poids : ${latest.weight.toFixed(1)} kg • Régime végétarien.\n\nConseil : précisez un jour (ex. « Passe vendredi en repos » ou « Modifie dimanche en sortie longue 22 km ») pour que je mette à jour directement votre planning et vos repas.`;
+                }
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        }
+
+        document.getElementById('gemini-coach-form')?.addEventListener('submit', e => {
+            e.preventDefault();
+            const val = document.getElementById('gemini-coach-input').value.trim();
+            if (val) askGeminiCoach(val);
+        });
+
+        document.getElementById('workout-form')?.addEventListener('submit', e => {
+            e.preventDefault();
+            state.workouts.push({
+                id: Date.now(),
+                date: document.getElementById('w-date').value,
+                type: document.getElementById('w-type').value,
+                distance: parseFloat(document.getElementById('w-distance').value) || 0,
+                duration: parseInt(document.getElementById('w-duration').value) || 0,
+                metric: document.getElementById('w-metric').value.trim(),
+                notes: document.getElementById('w-notes').value.trim()
+            });
+            saveState();
+            renderWorkouts();
+            renderWeeklyPlan();
+            e.target.reset();
+            document.getElementById('w-date').valueAsDate = new Date();
+            showToast('Séance enregistrée !');
+        });
+
+        document.getElementById('weight-form')?.addEventListener('submit', e => {
+            e.preventDefault();
+            const val = parseFloat(document.getElementById('wt-value').value);
+            if (!val) return;
+            state.weights.push({
+                id: Date.now(),
+                date: document.getElementById('wt-date').value,
+                weight: val,
+                fat: parseFloat(document.getElementById('wt-fat').value) || null
+            });
+            saveState();
+            renderWeights();
+            renderDashboardWidgets();
+            renderCharts();
+            e.target.reset();
+            document.getElementById('wt-date').valueAsDate = new Date();
+            showToast('Pesée enregistrée !');
+        });
+
+        document.getElementById('meal-form')?.addEventListener('submit', e => {
+            e.preventDefault();
+            state.meals.push({
+                id: Date.now(),
+                name: document.getElementById('m-name').value.trim(),
+                cal: parseInt(document.getElementById('m-cal').value) || 0,
+                pro: parseInt(document.getElementById('m-pro').value) || 0,
+                carb: parseInt(document.getElementById('m-carb').value) || 0,
+                fat: parseInt(document.getElementById('m-fat').value) || 0
+            });
+            saveState();
+            renderNutrition();
+            e.target.reset();
+            showToast('Repas ajouté au journal !');
+        });
+
+        // ================= EXPORTS =================
+        function downloadFile(filename, content, mimeType) {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function exportCSV(type) {
+            if (type === 'workouts') {
+                const header = 'Date,Type,Distance (km),Duree (min),Metrique,Notes\n';
+                const rows = state.workouts.map(w => `"${w.date}","${w.type}",${w.distance || 0},${w.duration || 0},"${(w.metric || '').replace(/"/g, '""')}","${(w.notes || '').replace(/"/g, '""')}"`).join('\n');
+                downloadFile('hybridtrack_entrainements.csv', header + rows, 'text/csv;charset=utf-8;');
+            } else {
+                const header = 'Date,Poids (kg),Masse Grasse (%)\n';
+                const rows = state.weights.map(w => `"${w.date}",${w.weight},${w.fat || ''}`).join('\n');
+                downloadFile('hybridtrack_pesees.csv', header + rows, 'text/csv;charset=utf-8;');
+            }
+            showToast('Export CSV téléchargé !');
+        }
+
+        function exportJSON() {
+            downloadFile('hybridtrack_sauvegarde.json', JSON.stringify(state, null, 2), 'application/json');
+            showToast('Sauvegarde JSON complète téléchargée !');
+        }
+
+        function importJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = e => {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    state = { ...DEFAULT_STATE, ...parsed };
+                    saveState();
+                    initUI();
+                    showToast('Sauvegarde importée avec succès !');
+                } catch (err) {
+                    showToast('Fichier JSON invalide', 'error');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function saveGasUrl() {
+            state.gasUrl = document.getElementById('gas-url').value.trim();
+            saveState();
+            showToast('URL Google Apps Script sauvegardée !');
+        }
+
+        function copyGasSnippet() {
+            const code = document.getElementById('gas-snippet').textContent;
+            const ta = document.createElement('textarea');
+            ta.value = code;
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+            showToast('Code Google Apps Script copié !');
+        }
+
+        async function syncWithGoogleSheets(mode) {
+            const url = state.gasUrl || document.getElementById('gas-url').value.trim();
+            if (!url) {
+                showToast('Veuillez d\'abord coller l\'URL de votre Web App Google Apps Script.', 'error');
+                return;
+            }
+            showToast(mode === 'push' ? 'Envoi vers Google Drive...' : 'Récupération depuis Google Drive...', 'info');
+            try {
+                if (mode === 'push') {
+                    await fetch(url, {
+                        method: 'POST',
+                        mode: 'no-cors',
+                        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                        body: JSON.stringify(state)
+                    });
+                    showToast('Requête envoyée ! Vérifiez la cellule A1 de votre Google Sheet.');
+                } else {
+                    const res = await fetch(url);
+                    const data = await res.json();
+                    if (data && data.workouts) {
+                        state = { ...state, ...data };
+                        saveState();
+                        initUI();
+                        showToast('Données synchronisées depuis Google Sheets !');
+                    }
+                }
+            } catch (err) {
+                showToast('Erreur de connexion à Google Apps Script. Vérifiez les permissions.', 'error');
+            }
+        }
+
+        // ================= INIT =================
+        function initUI() {
+            applyPlanOverrides();
+            if (state.theme === 'light') document.documentElement.classList.remove('dark');
+            else document.documentElement.classList.add('dark');
+
+            document.getElementById('w-date').valueAsDate = new Date();
+            document.getElementById('wt-date').valueAsDate = new Date();
+            document.getElementById('gas-url').value = state.gasUrl || '';
+
+            updateCountdown();
+            updateDashboardKPIs();
+            renderDashboardWidgets();
+            renderSleepTracker();
+            renderWorkouts();
+            renderWeeklyPlan();
+            renderWeights();
+            renderNutrition();
+            renderMealPrepAndShoppingList();
+            renderCharts();
+            switchTab('dashboard');
+            lucide.createIcons();
+        }
+
+        window.addEventListener('DOMContentLoaded', initUI);
+    </script>
+</body>
+</html>
